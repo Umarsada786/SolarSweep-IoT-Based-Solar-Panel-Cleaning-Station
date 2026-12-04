@@ -95,14 +95,18 @@ class SolarSweepController:
 
     def step(self):
         now = self.clock_ms()
-        water_level = self.read_water_level_cm()
+        try:
+            water_level = self.read_water_level_cm()
+        except Exception:
+            water_level = None
         if water_level is not None and water_level < 0:
             water_level = None
-        energy = self.energy_monitor.read()
 
         if self._pump_on:
             elapsed = self.ticks_diff(now, self._last_cleaning_ms)
-            if water_level is None or water_level < self.minimum_water_cm:
+            if water_level is None or not (
+                water_level >= self.minimum_water_cm
+            ):
                 self._set_pump(False)
             elif elapsed >= self.cleaning_duration_ms:
                 self._set_pump(False)
@@ -114,6 +118,12 @@ class SolarSweepController:
         ):
             self._last_cleaning_ms = now
             self._set_pump(True)
+
+        try:
+            energy = self.energy_monitor.read()
+        except Exception:
+            self._set_pump(False)
+            energy = {}
 
         if (
             self._last_publish_ms is None
